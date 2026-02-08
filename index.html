@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Countdown Timer</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a0f;--surface:#13131f;--surface2:#1a1a2e;--text:#e4e4ed;--text2:#8888a0;--radius:16px;--font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;padding:24px;transition:all .3s}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:32px;flex-wrap:wrap;gap:12px}
+h1{font-size:1.8rem;font-weight:700;letter-spacing:-.02em}
+.btn{background:var(--surface2);color:var(--text);border:1px solid rgba(255,255,255,.08);padding:10px 20px;border-radius:10px;cursor:pointer;font-size:.9rem;font-family:var(--font);transition:all .2s}
+.btn:hover{background:rgba(255,255,255,.1);transform:translateY(-1px)}
+.btn-primary{background:linear-gradient(135deg,#6366f1,#8b5cf6);border:none;color:#fff}
+.btn-primary:hover{opacity:.9}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:20px}
+.card{background:var(--surface);border:1px solid rgba(255,255,255,.06);border-radius:var(--radius);padding:24px;position:relative;overflow:hidden;transition:all .3s}
+.card:hover{border-color:rgba(255,255,255,.12);transform:translateY(-2px)}
+.card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+.card-label{font-size:1.1rem;font-weight:600;display:flex;align-items:center;gap:8px}
+.card-actions{display:flex;gap:6px}
+.card-actions button{background:none;border:none;color:var(--text2);cursor:pointer;font-size:1rem;padding:4px;border-radius:6px;transition:all .2s}
+.card-actions button:hover{color:var(--text);background:rgba(255,255,255,.06)}
+.digits{display:flex;gap:12px;margin:16px 0;flex-wrap:wrap}
+.digit-box{text-align:center;min-width:60px}
+.digit-val{font-size:2.2rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.digit-label{font-size:.7rem;text-transform:uppercase;color:var(--text2);margin-top:4px;letter-spacing:.05em}
+.progress-track{height:4px;background:rgba(255,255,255,.06);border-radius:2px;margin-top:12px;overflow:hidden}
+.progress-bar{height:100%;border-radius:2px;transition:width 1s linear}
+.card-date{font-size:.8rem;color:var(--text2);margin-top:8px}
+.elapsed .digit-val{opacity:.5}
+.elapsed-badge{display:inline-block;font-size:.7rem;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.06);color:var(--text2);margin-left:8px}
+
+/* Modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);z-index:100;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s}
+.overlay.open{opacity:1;pointer-events:auto}
+.modal{background:var(--surface);border:1px solid rgba(255,255,255,.1);border-radius:var(--radius);padding:32px;width:min(440px,90vw);max-height:90vh;overflow-y:auto}
+.modal h2{margin-bottom:20px;font-size:1.3rem}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:.8rem;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em}
+.field input,.field select{width:100%;padding:10px 14px;background:var(--surface2);border:1px solid rgba(255,255,255,.1);border-radius:10px;color:var(--text);font-size:.95rem;font-family:var(--font);outline:none}
+.field input:focus{border-color:rgba(99,102,241,.5)}
+.colors{display:flex;gap:8px;flex-wrap:wrap}
+.color-opt{width:32px;height:32px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:all .2s}
+.color-opt.active{border-color:#fff;transform:scale(1.15)}
+.modal-actions{display:flex;gap:10px;margin-top:24px;justify-content:flex-end}
+
+/* Fullscreen */
+.fullscreen-mode{position:fixed;inset:0;background:var(--bg);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px}
+.fullscreen-mode .digit-val{font-size:5rem}
+.fullscreen-mode .digit-label{font-size:1rem}
+.fullscreen-mode .card-label{font-size:2rem}
+.fullscreen-mode .progress-track{width:80%;max-width:600px;height:6px;margin-top:24px}
+.fullscreen-mode .fs-close{position:absolute;top:20px;right:20px;font-size:1.5rem;background:none;border:none;color:var(--text2);cursor:pointer}
+
+/* Confetti */
+.confetti-piece{position:fixed;z-index:300;pointer-events:none;animation:confetti-fall 3s ease-out forwards}
+@keyframes confetti-fall{0%{opacity:1;transform:translateY(0) rotate(0deg)}100%{opacity:0;transform:translateY(100vh) rotate(720deg)}}
+
+/* Empty */
+.empty{text-align:center;padding:80px 20px;color:var(--text2)}
+.empty p{margin-top:8px;font-size:.95rem}
+
+@media(max-width:500px){
+  .digits{gap:8px}
+  .digit-val{font-size:1.6rem}
+  .digit-box{min-width:50px}
+  .grid{grid-template-columns:1fr}
+  .fullscreen-mode .digit-val{font-size:3rem}
+  body{padding:16px}
+}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>⏱ Countdown Timer</h1>
+  <button class="btn btn-primary" onclick="openModal()">+ New Countdown</button>
+</div>
+<div class="grid" id="grid"></div>
+<div id="empty" class="empty" style="display:none">
+  <h2>No countdowns yet</h2>
+  <p>Create one to get started, or open a shared link.</p>
+</div>
+
+<div class="overlay" id="overlay" onclick="event.target===this&&closeModal()">
+  <div class="modal">
+    <h2 id="modalTitle">New Countdown</h2>
+    <div class="field"><label>Emoji</label><input id="fEmoji" maxlength="4" placeholder="🎉" value="🎉"></div>
+    <div class="field"><label>Label</label><input id="fLabel" placeholder="My Event"></div>
+    <div class="field"><label>Target Date & Time</label><input id="fDate" type="datetime-local"></div>
+    <div class="field"><label>Created Date (for progress)</label><input id="fCreated" type="datetime-local"></div>
+    <div class="field">
+      <label>Color</label>
+      <div class="colors" id="colorPicker"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCountdown()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLORS=['#6366f1','#ec4899','#f59e0b','#10b981','#ef4444','#3b82f6','#8b5cf6','#06b6d4'];
+let countdowns=JSON.parse(localStorage.getItem('countdowns')||'[]');
+let editId=null,selectedColor=COLORS[0],fullscreenId=null;
+
+// Init color picker
+const cp=document.getElementById('colorPicker');
+COLORS.forEach(c=>{const d=document.createElement('div');d.className='color-opt';d.style.background=c;d.onclick=()=>{selectedColor=c;document.querySelectorAll('.color-opt').forEach(e=>e.classList.remove('active'));d.classList.add('active')};cp.appendChild(d)});
+
+function openModal(id){
+  editId=id||null;
+  document.getElementById('modalTitle').textContent=id?'Edit Countdown':'New Countdown';
+  if(id){const c=countdowns.find(x=>x.id===id);if(c){document.getElementById('fEmoji').value=c.emoji;document.getElementById('fLabel').value=c.label;document.getElementById('fDate').value=c.target;document.getElementById('fCreated').value=c.created||'';selectedColor=c.color}}
+  else{document.getElementById('fEmoji').value='🎉';document.getElementById('fLabel').value='';document.getElementById('fDate').value='';document.getElementById('fCreated').value='';selectedColor=COLORS[0]}
+  document.querySelectorAll('.color-opt').forEach((e,i)=>{e.classList.toggle('active',COLORS[i]===selectedColor)});
+  document.getElementById('overlay').classList.add('open');
+}
+function closeModal(){document.getElementById('overlay').classList.remove('open')}
+
+function saveCountdown(){
+  const emoji=document.getElementById('fEmoji').value||'⏱';
+  const label=document.getElementById('fLabel').value||'Countdown';
+  const target=document.getElementById('fDate').value;
+  const created=document.getElementById('fCreated').value||new Date().toISOString().slice(0,16);
+  if(!target)return alert('Pick a date');
+  if(editId){const c=countdowns.find(x=>x.id===editId);if(c){c.emoji=emoji;c.label=label;c.target=target;c.created=created;c.color=selectedColor}}
+  else countdowns.push({id:Date.now().toString(36),emoji,label,target,created,color:selectedColor,celebrated:false});
+  save();closeModal();render();
+}
+
+function deleteCountdown(id){countdowns=countdowns.filter(x=>x.id!==id);save();render()}
+function save(){localStorage.setItem('countdowns',JSON.stringify(countdowns))}
+
+function shareCountdown(c){
+  const data=btoa(JSON.stringify({e:c.emoji,l:c.label,t:c.target,c:c.created,co:c.color}));
+  const url=location.origin+location.pathname+'#'+data;
+  navigator.clipboard.writeText(url).then(()=>alert('Link copied!')).catch(()=>{prompt('Copy this link:',url)});
+}
+
+function enterFullscreen(id){
+  fullscreenId=id;render();
+}
+
+function render(){
+  const grid=document.getElementById('grid');
+  const empty=document.getElementById('empty');
+  // Remove existing fullscreen
+  document.querySelectorAll('.fullscreen-mode').forEach(e=>e.remove());
+
+  if(fullscreenId){
+    const c=countdowns.find(x=>x.id===fullscreenId);
+    if(c){
+      const div=document.createElement('div');div.className='fullscreen-mode';
+      div.innerHTML=`<button class="fs-close" onclick="fullscreenId=null;render()">✕</button>
+        <div class="card-label">${c.emoji} ${esc(c.label)}</div>
+        <div class="digits" data-target="${c.target}"></div>
+        <div class="progress-track"><div class="progress-bar" data-created="${c.created}" data-target="${c.target}" style="background:${c.color}"></div></div>`;
+      document.body.appendChild(div);
+    }
+  }
+
+  if(!countdowns.length){grid.innerHTML='';empty.style.display='block';return}
+  empty.style.display='none';
+  grid.innerHTML=countdowns.map(c=>`
+    <div class="card" id="c-${c.id}">
+      <div class="card-header">
+        <span class="card-label">${c.emoji} ${esc(c.label)}</span>
+        <div class="card-actions">
+          <button title="Fullscreen" onclick="enterFullscreen('${c.id}')">⛶</button>
+          <button title="Share" onclick="shareCountdown(countdowns.find(x=>x.id==='${c.id}'))">🔗</button>
+          <button title="Edit" onclick="openModal('${c.id}')">✏️</button>
+          <button title="Delete" onclick="deleteCountdown('${c.id}')">🗑</button>
+        </div>
+      </div>
+      <div class="digits" data-target="${c.target}"></div>
+      <div class="progress-track"><div class="progress-bar" data-created="${c.created}" data-target="${c.target}" style="background:${c.color}"></div></div>
+      <div class="card-date">${new Date(c.target).toLocaleString()}</div>
+    </div>`).join('');
+  tick();
+}
+
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+
+function tick(){
+  document.querySelectorAll('.digits[data-target]').forEach(el=>{
+    const target=new Date(el.dataset.target).getTime();
+    const now=Date.now();
+    const diff=target-now;
+    const past=diff<0;
+    const abs=Math.abs(diff);
+    const d=Math.floor(abs/864e5),h=Math.floor(abs%864e5/36e5),m=Math.floor(abs%36e5/6e4),s=Math.floor(abs%6e4/1e3);
+    const prefix=past?'<span class="elapsed-badge">elapsed</span>':'';
+    el.className='digits'+(past?' elapsed':'');
+    el.innerHTML=`<div class="digit-box"><div class="digit-val">${d}</div><div class="digit-label">days</div></div>
+      <div class="digit-box"><div class="digit-val">${String(h).padStart(2,'0')}</div><div class="digit-label">hours</div></div>
+      <div class="digit-box"><div class="digit-val">${String(m).padStart(2,'0')}</div><div class="digit-label">min</div></div>
+      <div class="digit-box"><div class="digit-val">${String(s).padStart(2,'0')}</div><div class="digit-label">sec</div></div>${prefix}`;
+  });
+  // Progress bars
+  document.querySelectorAll('.progress-bar[data-target]').forEach(el=>{
+    const created=new Date(el.dataset.created).getTime();
+    const target=new Date(el.dataset.target).getTime();
+    const total=target-created;
+    const elapsed=Date.now()-created;
+    const pct=Math.min(100,Math.max(0,(elapsed/total)*100));
+    el.style.width=pct+'%';
+  });
+  // Confetti check
+  countdowns.forEach(c=>{
+    if(c.celebrated)return;
+    const diff=new Date(c.target).getTime()-Date.now();
+    if(diff<=0&&diff>-2000){c.celebrated=true;save();confetti(c.color)}
+  });
+}
+
+function confetti(color){
+  for(let i=0;i<60;i++){
+    const el=document.createElement('div');el.className='confetti-piece';
+    el.style.cssText=`left:${Math.random()*100}vw;top:-10px;width:${6+Math.random()*6}px;height:${6+Math.random()*6}px;background:${COLORS[Math.floor(Math.random()*COLORS.length)]};border-radius:${Math.random()>.5?'50%':'2px'};animation-duration:${2+Math.random()*2}s;animation-delay:${Math.random()*.5}s`;
+    document.body.appendChild(el);setTimeout(()=>el.remove(),5000);
+  }
+}
+
+// Load from URL hash
+if(location.hash.length>1){
+  try{
+    const d=JSON.parse(atob(location.hash.slice(1)));
+    const exists=countdowns.some(c=>c.target===d.t&&c.label===d.l);
+    if(!exists){countdowns.push({id:Date.now().toString(36),emoji:d.e||'⏱',label:d.l||'Shared',target:d.t,created:d.c||new Date().toISOString().slice(0,16),color:d.co||COLORS[0],celebrated:false});save()}
+    history.replaceState(null,'',location.pathname);
+  }catch(e){}
+}
+
+render();
+setInterval(tick,1000);
+</script>
+</body>
+</html>
